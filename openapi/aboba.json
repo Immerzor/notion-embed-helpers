@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FastAPI",
-    "description": "\n# Первоначальная загрузка (открытие чата)\n\n1. Пользователь открывает страницу редактора статьи. Монолит отправляет её клиенту как обычно.\n2. Клиент сам делает запрос к монолиту на `GET /articles/{articleId}/chats/{chatId}/messages`.\n3. Монолит проксирует запрос напрямую к LLM сервису без изменений.\n4. LLM сервис отправляет список сообщений.\n5. Клиент отображает полученные сообщения на странице редактора статьи.\n\n# Новое сообщение (long polling)\n\n1. На открытой странице редактора с чатом клиент делает запрос к монолиту на\n`POST /articles/{articleId}/chats/{chatId}/messagesLong` с сообщением.\n2. Монолит проксирует запрос к LLM сервису, подставляя сущности и связи из базы данных.\n3. LLM сервис создаёт запрос к языковой модели и держит соединение до тех пор, пока запрос не будет завершён.\n4. По завершению запроса LLM сервис отправляет сообщение от модели.\n5. Если в сообщении указано, что статья обновилась, клиент делает запрос к монолиту на `GET /articles/{articleId}`.\nМонолит проксирует запрос к LLM сервису и выдаёт текст статьи.\n\n# Новое сообщение (short polling)\n\n1. На открытой странице редактора с чатом клиент делает запрос к монолиту на\n`POST /articles/{articleId}/chats/{chatId}/messages` с сообщением.\n2. Монолит проксирует запрос к LLM сервису, подставляя сущности и связи из базы данных.\n3. LLM сервис создаёт запрос к языковой модели и сразу же отдаёт ответ со статусом 202.\n4. Клиент каждые 5 секунд делает запрос к монолиту на `GET /articles/{articleId}` и проверяет `.pendingRuns` (монолит\nпроксирует запрос к LLM сервису). Если это поле ложно, то клиент делает запрос к монолиту на\n`GET /articles/{articleId}/chats/{chatId}/messages/{messageId}` с идентификатором сообщения от модели для получения\nтекста ответа (монолит проксирует запрос к LLM сервису).\n5. Если в сообщении указано, что статья обновилась, клиент делает запрос к монолиту на `GET /articles/{articleId}`.\nМонолит проксирует запрос к LLM сервису и выдаёт текст статьи.\n",
+    "description": "\n# Первоначальная загрузка (открытие чата)\n\n1. Пользователь открывает страницу редактора статьи. Монолит отправляет её клиенту как обычно.\n2. Клиент делает запрос к монолиту на получение списка сущностей и связей.\n3. Клиент делает запрос к LLM сервису на `GET /articles/{articleId}/messages`.\n4. LLM сервис отправляет список сообщений.\n5. Клиент отображает полученные сообщения на странице редактора статьи.\n\n# Новое сообщение (long polling)\n\n1. На открытой странице редактора с чатом клиент делает запрос к LLM сервису на\n`POST /articles/{articleId}/messagesLong` с сообщением, состоянием статьи, сущностями и связями.\n2. LLM сервис создаёт запрос к языковой модели и держит соединение до тех пор, пока запрос не будет завершён.\n3. По завершению запроса LLM сервис отправляет сообщение от модели.\n4. Если в сообщении указано, что статья обновилась, клиент делает запрос к LLM сервису на `GET /articles/{articleId}`,\nчтобы получить новую версию статьи. После этого клиент отправляет запрос к монолиту на сохранение статьи.\n\n# Новое сообщение (short polling)\n\n1. На открытой странице редактора с чатом клиент делает запрос к LLM сервису на\n`POST /articles/{articleId}/messages` с сообщением, состоянием статьи, сущностями и связями.\n2. LLM сервис создаёт запрос к языковой модели и сразу же отдаёт ответ со статусом 202.\n3. Клиент каждые 5 секунд делает запрос к LLM сервису на `GET /articles/{articleId}` и проверяет `.pendingRuns`. Если\nэто поле ложно, то клиент делает запрос к LLM сервису на `GET /articles/{articleId}/messages/{messageId}` с\nидентификатором сообщения от модели для получения текста ответа.\n4. Если в сообщении указано, что статья обновилась, клиент делает запрос к LLM сервису на `GET /articles/{articleId}`,\nчтобы получить новую версию статьи. После этого клиент отправляет запрос к монолиту на сохранение статьи.\n",
     "version": "0.1.0"
   },
   "paths": {
@@ -21,10 +21,10 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "description": "Целочисленный идентификатор объекта статьи.",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
               "title": "Articleid"
             },
-            "description": "Целочисленный идентификатор объекта статьи."
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
           }
         ],
         "responses": {
@@ -34,16 +34,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ArticlesReadResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Вернуть описание статьи невозможно, так как в системе не существует требуемой статьи.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArticlesReadNotFoundError"
                 }
               }
             }
@@ -61,14 +51,14 @@
         }
       }
     },
-    "/articles/{articleId}/chats/{chatId}/messages": {
+    "/articles/{articleId}/messages": {
       "get": {
         "tags": [
           "messages"
         ],
         "summary": "Получить список всех сообщений чата.",
         "description": "Возвращает список всех сообщений требуемого чата в порядке возрастания время их написания.",
-        "operationId": "messages_list_articles__articleId__chats__chatId__messages_get",
+        "operationId": "messages_list_articles__articleId__messages_get",
         "parameters": [
           {
             "name": "articleId",
@@ -76,22 +66,10 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "description": "Целочисленный идентификатор объекта статьи.",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
               "title": "Articleid"
             },
-            "description": "Целочисленный идентификатор объекта статьи."
-          },
-          {
-            "name": "chatId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`.",
-              "title": "Chatid"
-            },
-            "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`."
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
           }
         ],
         "responses": {
@@ -104,17 +82,7 @@
                   "items": {
                     "$ref": "#/components/schemas/MessageFull"
                   },
-                  "title": "Response Messages List Articles  Articleid  Chats  Chatid  Messages Get"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Вернуть список сообщений невозможно, так как в системе не существует требуемой статьи или чата.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessagesListNotFoundError"
+                  "title": "Response Messages List Articles  Articleid  Messages Get"
                 }
               }
             }
@@ -137,7 +105,7 @@
         ],
         "summary": "Создать новое сообщение в чате.",
         "description": "Создаёт новое сообщение в чате и запрос на генерацию ответа от языковой модели.",
-        "operationId": "messages_create_articles__articleId__chats__chatId__messages_post",
+        "operationId": "messages_create_articles__articleId__messages_post",
         "parameters": [
           {
             "name": "articleId",
@@ -145,22 +113,10 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "description": "Целочисленный идентификатор объекта статьи.",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
               "title": "Articleid"
             },
-            "description": "Целочисленный идентификатор объекта статьи."
-          },
-          {
-            "name": "chatId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`.",
-              "title": "Chatid"
-            },
-            "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`."
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
           }
         ],
         "requestBody": {
@@ -168,7 +124,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MessagesCreateRequest"
+                "$ref": "#/components/schemas/MessageContext"
               }
             }
           }
@@ -180,16 +136,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessagesCreateResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Создать новое сообщение невозможно, так как в системе не существует требуемой статьи или чата.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessagesCreateNotFoundError"
                 }
               }
             }
@@ -217,14 +163,14 @@
         }
       }
     },
-    "/articles/{articleId}/chats/{chatId}/messagesLong": {
+    "/articles/{articleId}/messagesLong": {
       "post": {
         "tags": [
           "messages"
         ],
         "summary": "Создать новое сообщение в чате.",
         "description": "Создаёт новое сообщение в чате и запрос на генерацию ответа от языковой модели.",
-        "operationId": "messages_create_long_articles__articleId__chats__chatId__messagesLong_post",
+        "operationId": "messages_create_long_articles__articleId__messagesLong_post",
         "parameters": [
           {
             "name": "articleId",
@@ -232,22 +178,10 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "description": "Целочисленный идентификатор объекта статьи.",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
               "title": "Articleid"
             },
-            "description": "Целочисленный идентификатор объекта статьи."
-          },
-          {
-            "name": "chatId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`.",
-              "title": "Chatid"
-            },
-            "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`."
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
           }
         ],
         "requestBody": {
@@ -255,7 +189,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MessagesCreateLongRequest"
+                "$ref": "#/components/schemas/MessageContext"
               }
             }
           }
@@ -267,16 +201,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessagesCreateLongResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Создать новое сообщение невозможно, так как в системе не существует требуемой статьи или чата.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessagesCreateLongNotFoundError"
                 }
               }
             }
@@ -304,14 +228,14 @@
         }
       }
     },
-    "/articles/{articleId}/chats/{chatId}/messages/{messageId}": {
+    "/articles/{articleId}/messages/{messageId}": {
       "get": {
         "tags": [
           "messages"
         ],
         "summary": "Получить данные сообщения.",
         "description": "Возвращает данные требуемого сообщения в чате.",
-        "operationId": "messages_read_articles__articleId__chats__chatId__messages__messageId__get",
+        "operationId": "messages_read_articles__articleId__messages__messageId__get",
         "parameters": [
           {
             "name": "articleId",
@@ -319,22 +243,10 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "description": "Целочисленный идентификатор объекта статьи.",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
               "title": "Articleid"
             },
-            "description": "Целочисленный идентификатор объекта статьи."
-          },
-          {
-            "name": "chatId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`.",
-              "title": "Chatid"
-            },
-            "description": "UUID идентификатор чата. Должен быть равен `00000000-0000-0000-0000-000000000000`."
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
           },
           {
             "name": "messageId",
@@ -360,16 +272,6 @@
               }
             }
           },
-          "404": {
-            "description": "Вернуть описание сообщения невозможно, так как в системе не существует требуемой статьи, чата или сообщения.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessagesReadNotFoundError"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -386,20 +288,6 @@
   },
   "components": {
     "schemas": {
-      "ArticlesReadNotFoundError": {
-        "properties": {
-          "detail": {
-            "type": "string",
-            "const": "Требуемая статья не найдена.",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail"
-        ],
-        "title": "ArticlesReadNotFoundError"
-      },
       "ArticlesReadResponse": {
         "properties": {
           "id": {
@@ -423,6 +311,264 @@
         ],
         "title": "ArticlesReadResponse"
       },
+      "ArtifactDescription": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "role"
+        ],
+        "title": "ArtifactDescription"
+      },
+      "CharacterDescription": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "role",
+          "age"
+        ],
+        "title": "CharacterDescription"
+      },
+      "CreationDescription": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "releaseYear": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releaseyear"
+          },
+          "authors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authors"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "releaseYear",
+          "authors",
+          "type"
+        ],
+        "title": "CreationDescription"
+      },
+      "EventDescription": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "role"
+        ],
+        "title": "EventDescription"
+      },
+      "FactionDescription": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "membersCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memberscount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "role",
+          "membersCount"
+        ],
+        "title": "FactionDescription"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -435,6 +581,129 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "LocationDescription": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "role"
+        ],
+        "title": "LocationDescription"
+      },
+      "MessageContext": {
+        "properties": {
+          "collectionName": {
+            "type": "string",
+            "title": "Collectionname"
+          },
+          "articleTitle": {
+            "type": "string",
+            "title": "Articletitle"
+          },
+          "articleGoal": {
+            "type": "string",
+            "title": "Articlegoal"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterDescription"
+            },
+            "type": "array",
+            "title": "Characters"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactDescription"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          },
+          "factions": {
+            "items": {
+              "$ref": "#/components/schemas/FactionDescription"
+            },
+            "type": "array",
+            "title": "Factions"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventDescription"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "creations": {
+            "items": {
+              "$ref": "#/components/schemas/CreationDescription"
+            },
+            "type": "array",
+            "title": "Creations"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/LocationDescription"
+            },
+            "type": "array",
+            "title": "Locations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collectionName",
+          "articleTitle",
+          "articleGoal",
+          "prompt",
+          "content",
+          "characters",
+          "artifacts",
+          "factions",
+          "events",
+          "creations",
+          "locations"
+        ],
+        "title": "MessageContext"
       },
       "MessageFull": {
         "properties": {
@@ -562,81 +831,6 @@
         ],
         "title": "MessagesCreateLongConflictError"
       },
-      "MessagesCreateLongNotFoundError": {
-        "properties": {
-          "detail": {
-            "type": "string",
-            "const": "Требуемая статья или чат не найдены.",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail"
-        ],
-        "title": "MessagesCreateLongNotFoundError"
-      },
-      "MessagesCreateLongRequest": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "characters": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Characters"
-          },
-          "artifacts": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Artifacts"
-          },
-          "factions": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Factions"
-          },
-          "events": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Events"
-          },
-          "creations": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Creations"
-          },
-          "locations": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Locations"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text",
-          "characters",
-          "artifacts",
-          "factions",
-          "events",
-          "creations",
-          "locations"
-        ],
-        "title": "MessagesCreateLongRequest"
-      },
       "MessagesCreateLongResponse": {
         "properties": {
           "prompt": {
@@ -653,81 +847,6 @@
         ],
         "title": "MessagesCreateLongResponse"
       },
-      "MessagesCreateNotFoundError": {
-        "properties": {
-          "detail": {
-            "type": "string",
-            "const": "Требуемая статья или чат не найдены.",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail"
-        ],
-        "title": "MessagesCreateNotFoundError"
-      },
-      "MessagesCreateRequest": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "characters": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Characters"
-          },
-          "artifacts": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Artifacts"
-          },
-          "factions": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Factions"
-          },
-          "events": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Events"
-          },
-          "creations": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Creations"
-          },
-          "locations": {
-            "items": {
-
-            },
-            "type": "array",
-            "title": "Locations"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text",
-          "characters",
-          "artifacts",
-          "factions",
-          "events",
-          "creations",
-          "locations"
-        ],
-        "title": "MessagesCreateRequest"
-      },
       "MessagesCreateResponse": {
         "properties": {
           "prompt": {
@@ -743,34 +862,6 @@
           "response"
         ],
         "title": "MessagesCreateResponse"
-      },
-      "MessagesListNotFoundError": {
-        "properties": {
-          "detail": {
-            "type": "string",
-            "const": "Требуемая статья или чат не найдены.",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail"
-        ],
-        "title": "MessagesListNotFoundError"
-      },
-      "MessagesReadNotFoundError": {
-        "properties": {
-          "detail": {
-            "type": "string",
-            "const": "Требуемая статья, чат или сообщение не найдены.",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail"
-        ],
-        "title": "MessagesReadNotFoundError"
       },
       "ValidationError": {
         "properties": {
