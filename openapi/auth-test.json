@@ -1,0 +1,395 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LLM сервис",
+    "description": "Сервис для интеграции с большими языковыми моделями для сайта Погружатор.",
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/articles/{articleId}": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Получить информацию о существующей статье.",
+        "description": "Возвращает информацию о ранее созданной статье.",
+        "operationId": "articles_retrieve_articles__articleId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
+              "title": "Articleid"
+            },
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "В системе нет изменений. Ответ содержит описание требуемой статьи.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticlesRetrieveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/articles/{articleId}/messages": {
+      "get": {
+        "tags": [
+          "messages"
+        ],
+        "summary": "Получить список всех сообщений чата.",
+        "description": "Возвращает список всех сообщений требуемого чата в порядке возрастания время их написания.",
+        "operationId": "messages_list_articles__articleId__messages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
+              "title": "Articleid"
+            },
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "В системе нет изменений. Ответ содержит список сообщений.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageFull"
+                  },
+                  "title": "Response Messages List Articles  Articleid  Messages Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/articles/{articleId}/messagesLong": {
+      "post": {
+        "tags": [
+          "messages"
+        ],
+        "summary": "Создать новое сообщение в чате.",
+        "description": "Создаёт новое сообщение в чате и запрос на генерацию ответа от языковой модели.",
+        "operationId": "messages_create_long_articles__articleId__messagesLong_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений.",
+              "title": "Articleid"
+            },
+            "description": "Целочисленный идентификатор объекта статьи. Если идентификатор статьи не был найден в системе, будет создана новая статья с данным идентификатором, пустым содержанием и пустой историей сообщений."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreateLongRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Сообщение успешно создано и ответ от языковой модели получен.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageCreateLongResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Создать новое сообщение невозможно, так как для требуемой статьи присутствуют незаконченные запросы к языковой модели.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesCreateLongConflictError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ArticlesRetrieveResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Id"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "pendingRuns": {
+            "type": "boolean",
+            "title": "Pendingruns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content",
+          "pendingRuns"
+        ],
+        "title": "ArticlesRetrieveResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "MessageCreateLongRequest": {
+        "properties": {
+          "collectionName": {
+            "type": "string",
+            "title": "Collectionname"
+          },
+          "articleTitle": {
+            "type": "string",
+            "title": "Articletitle"
+          },
+          "articleGoal": {
+            "type": "string",
+            "title": "Articlegoal"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collectionName",
+          "articleTitle",
+          "articleGoal",
+          "prompt",
+          "content"
+        ],
+        "title": "MessageCreateLongRequest"
+      },
+      "MessageCreateLongResponse": {
+        "properties": {
+          "prompt": {
+            "$ref": "#/components/schemas/MessageFull"
+          },
+          "response": {
+            "$ref": "#/components/schemas/MessageFull"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt",
+          "response"
+        ],
+        "title": "MessageCreateLongResponse"
+      },
+      "MessageFull": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid7",
+            "title": "Id"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MessageRole"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "newArticleRevision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newarticlerevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "createdAt",
+          "text",
+          "newArticleRevision"
+        ],
+        "title": "MessageFull"
+      },
+      "MessageRole": {
+        "type": "string",
+        "enum": [
+          "developer",
+          "user",
+          "assistant"
+        ],
+        "title": "MessageRole"
+      },
+      "MessagesCreateLongConflictError": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "const": "Присутствуют незаконченные запросы к языковой модели.",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "MessagesCreateLongConflictError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "Авторизация при помощи токена Sanctum.",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "articles",
+      "description": "Запросы для работы со статьями."
+    },
+    {
+      "name": "messages",
+      "description": "Запросы для взаимодействия с сообщениями в чате."
+    }
+  ]
+}
