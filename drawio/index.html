@@ -88,7 +88,7 @@ const BRANCH = 'main';
   if (!src) return showFactory('Missing ?src=');
   if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return showFactory('Invalid ?src= (use a path relative to this page)');
 
-  const editUrl = 'https://app.diagrams.net/#H' + OWNER + '/' + REPO + '/' + BRANCH + '/' + encodeURI(src);
+  const editUrl = 'https://app.diagrams.net/#H' + OWNER + '/' + REPO + '/' + BRANCH + '/drawio/' + src.split('/').map(encodeURIComponent).join('/');
   const edit = document.getElementById('edit');
   edit.querySelector('a').href = editUrl;
   edit.hidden = false;
