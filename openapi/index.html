@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenAPI documentation</title>
+<!--
+  Read-only Swagger UI for GitHub Pages / Notion.
+
+  Open this page without a query string to generate and copy an embed link:
+
+    https://OWNER.github.io/REPO/openapi/?url=ENCODED_SPEC_URL
+
+  Accepts public HTTPS OpenAPI JSON/YAML URLs, including ordinary GitHub
+  file links (converted to raw links). No backend or build step required.
+-->
+<style>
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; background: #fff; color: #222; }
+  body { font: 14px system-ui, sans-serif; }
+  #factory, #loading {
+    box-sizing: border-box; min-height: 100vh; padding: 20px;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; text-align: center; color: #666;
+  }
+  #factory form {
+    width: 100%; max-width: 720px; display: flex;
+    justify-content: center; gap: 6px; flex-wrap: wrap;
+  }
+  #factory input {
+    box-sizing: border-box; width: 440px; max-width: 100%; min-width: 0;
+    padding: 7px 8px; font: inherit;
+  }
+  #factory button { padding: 7px 12px; font: inherit; cursor: pointer; }
+  #note { min-height: 1em; }
+  #note.error { color: #b42318; }
+  #result { color: #1a73e8; max-width: 720px; overflow-wrap: anywhere; }
+  /* Documentation only: don't offer authorization or token acquisition. */
+  .swagger-ui .auth-wrapper,
+  .swagger-ui button.authorization__btn { display: none !important; }
+</style>
+</head>
+<body>
+<div id="factory" hidden>
+  <div id="prompt">Enter a public OpenAPI JSON or YAML URL.</div>
+  <form id="form">
+    <input id="source" type="text" aria-label="OpenAPI file URL"
+      placeholder="https://github.com/org/repo/blob/main/openapi.json"
+      autocomplete="off" spellcheck="false" required>
+    <button type="submit">Copy embed URL</button>
+  </form>
+  <small id="note" role="status" aria-live="polite"></small>
+  <a id="result" hidden></a>
+</div>
+<div id="loading" role="status" hidden>Loading API documentation…</div>
+<div id="swagger-ui" hidden></div>
+
+<script>
+const SWAGGER_VERSION = '5.36.0';
+const CDN = 'https://unpkg.com/swagger-ui-dist@' + SWAGGER_VERSION + '/';
+const PARAM = 'url';
+
+function normalizeSource(value) {
+  let source;
+  try {
+    source = new URL(value.trim());
+  } catch {
+    throw new Error('Enter a complete public HTTPS URL.');
+  }
+  if (source.protocol !== 'https:' || source.username || source.password) {
+    throw new Error('Use a public HTTPS URL without embedded credentials.');
+  }
+
+  // Convert GitHub's HTML file view (or /raw/ link) to actual file contents.
+  if (source.hostname === 'github.com') {
+    const parts = source.pathname.split('/').filter(Boolean);
+    if (parts.length < 5 || !['blob', 'raw'].includes(parts[2])) {
+      throw new Error('Use a GitHub file link, not a repository or folder link.');
+    }
+    const [owner, repo, , ...path] = parts;
+    source = new URL(
+      'https://raw.githubusercontent.com/' + [owner, repo, ...path].join('/')
+    );
+  }
+  source.hash = ''; // Ignore GitHub line anchors and other URL fragments.
+  return source.href;
+}
+
+function makeEmbedUrl(source) {
+  const page = new URL(location.href);
+  page.search = '';
+  page.hash = '';
+  page.searchParams.set(PARAM, source);
+  return page.href;
+}
+
+const factory = document.getElementById('factory');
+const sourceInput = document.getElementById('source');
+const note = document.getElementById('note');
+const result = document.getElementById('result');
+const loading = document.getElementById('loading');
+const viewer = document.getElementById('swagger-ui');
+
+function showFactory(message, value = '') {
+  loading.hidden = true;
+  viewer.hidden = true;
+  factory.hidden = false;
+  document.getElementById('prompt').textContent = message;
+  sourceInput.value = value;
+  sourceInput.focus();
+}
+
+document.getElementById('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  note.textContent = '';
+  note.className = '';
+  result.hidden = true;
+  try {
+    const spec = normalizeSource(sourceInput.value);
+    const embed = makeEmbedUrl(spec);
+    result.href = embed;
+    result.textContent = embed;
+    result.hidden = false;
+
+    try {
+      await navigator.clipboard.writeText(embed);
+      note.textContent = 'Copied. Paste this URL into a Notion /embed block.';
+    } catch {
+      note.textContent = 'Copy the URL below into a Notion /embed block.';
+    }
+  } catch (error) {
+    note.className = 'error';
+    note.textContent = error.message;
+  }
+});
+
+function loadAsset(tag, attributes) {
+  return new Promise((resolve, reject) => {
+    const element = document.createElement(tag);
+    Object.assign(element, attributes);
+    element.onload = resolve;
+    element.onerror = () => reject(new Error('Could not load Swagger UI from its CDN.'));
+    document.head.appendChild(element);
+  });
+}
+
+(async () => {
+  const value = new URLSearchParams(location.search).get(PARAM);
+  if (!value || !value.trim()) {
+    return showFactory('Enter a public OpenAPI JSON or YAML URL.');
+  }
+
+  let source;
+  try {
+    source = normalizeSource(value);
+  } catch (error) {
+    return showFactory(error.message, value);
+  }
+
+  // Load Swagger UI only in viewer mode: the link builder needs no CDN.
+  loading.hidden = false;
+  try {
+    await Promise.all([
+      loadAsset('link', { rel: 'stylesheet', href: CDN + 'swagger-ui.css' }),
+      loadAsset('script', { src: CDN + 'swagger-ui-bundle.js' })
+    ]);
+
+    loading.hidden = true;
+    viewer.hidden = false;
+
+    SwaggerUIBundle({
+      dom_id: '#swagger-ui',
+      url: source,
+      layout: 'BaseLayout',
+      docExpansion: 'list',
+      deepLinking: true,
+      supportedSubmitMethods: [], // Disable "Try it out" for every HTTP method.
+      validatorUrl: null,        // Do not send the spec to an online validator.
+      queryConfigEnabled: false, // Only our URL parameter controls the source.
+      persistAuthorization: false
+    });
+  } catch (error) {
+    showFactory(error.message, value);
+  }
+})();
+</script>
+</body>
+</html>
