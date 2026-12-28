@@ -9,10 +9,10 @@
 
   Open this page without a query string to generate and copy an embed link:
 
-    https://OWNER.github.io/REPO/openapi/?url=ENCODED_SPEC_URL
+    https://OWNER.github.io/REPO/openapi/?src=specs/openapi.json
 
-  Accepts public HTTPS OpenAPI JSON/YAML URLs, including ordinary GitHub
-  file links (converted to raw links). No backend or build step required.
+  Accepts repository-root-relative JSON/YAML file paths. Loads the spec
+  from raw.githubusercontent.com. No backend or build step required.
 -->
 <style>
   [hidden] { display: none !important; }
@@ -42,10 +42,10 @@
 </head>
 <body>
 <div id="factory" hidden>
-  <div id="prompt">Enter a public OpenAPI JSON or YAML URL.</div>
+  <div id="prompt">Enter an OpenAPI JSON or YAML path from the repository root.</div>
   <form id="form">
-    <input id="source" type="text" aria-label="OpenAPI file URL"
-      placeholder="https://github.com/org/repo/blob/main/openapi.json"
+    <input id="source" type="text" aria-label="OpenAPI file path"
+      placeholder="specs/openapi.json"
       autocomplete="off" spellcheck="false" required>
     <button type="submit">Copy embed URL</button>
   </form>
@@ -58,39 +58,30 @@
 <script>
 const SWAGGER_VERSION = '5.36.0';
 const CDN = 'https://unpkg.com/swagger-ui-dist@' + SWAGGER_VERSION + '/';
-const PARAM = 'url';
+// Both viewer pages live one directory below the published repository root.
+const ROOT = new URL('../', location.href);
+const OWNER = location.hostname.split('.')[0];
+const REPO = ROOT.pathname.split('/').filter(Boolean)[0] || OWNER + '.github.io';
+const BRANCH = 'main';
 
-function normalizeSource(value) {
-  let source;
-  try {
-    source = new URL(value.trim());
-  } catch {
-    throw new Error('Enter a complete public HTTPS URL.');
+function normalizePath(value) {
+  const path = value.trim();
+  if (!path || /^[a-z][a-z0-9+.-]*:/i.test(path) ||
+      /[\\\x00-\x1f\x7f]/.test(path) ||
+      path.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw new Error('Use a repository-root-relative path, e.g. folder/file.json.');
   }
-  if (source.protocol !== 'https:' || source.username || source.password) {
-    throw new Error('Use a public HTTPS URL without embedded credentials.');
-  }
-
-  // Convert GitHub's HTML file view (or /raw/ link) to actual file contents.
-  if (source.hostname === 'github.com') {
-    const parts = source.pathname.split('/').filter(Boolean);
-    if (parts.length < 5 || !['blob', 'raw'].includes(parts[2])) {
-      throw new Error('Use a GitHub file link, not a repository or folder link.');
-    }
-    const [owner, repo, , ...path] = parts;
-    source = new URL(
-      'https://raw.githubusercontent.com/' + [owner, repo, ...path].join('/')
-    );
-  }
-  source.hash = ''; // Ignore GitHub line anchors and other URL fragments.
-  return source.href;
+  return path;
 }
 
-function makeEmbedUrl(source) {
+function encodePath(path) {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
+function makeEmbedUrl(path) {
   const page = new URL(location.href);
-  page.search = '';
+  page.search = '?src=' + encodePath(path);
   page.hash = '';
-  page.searchParams.set(PARAM, source);
   return page.href;
 }
 
@@ -116,7 +107,7 @@ document.getElementById('form').addEventListener('submit', async (event) => {
   note.className = '';
   result.hidden = true;
   try {
-    const spec = normalizeSource(sourceInput.value);
+    const spec = normalizePath(sourceInput.value);
     const embed = makeEmbedUrl(spec);
     result.href = embed;
     result.textContent = embed;
@@ -145,14 +136,16 @@ function loadAsset(tag, attributes) {
 }
 
 (async () => {
-  const value = new URLSearchParams(location.search).get(PARAM);
+  const value = new URLSearchParams(location.search).get('src');
   if (!value || !value.trim()) {
-    return showFactory('Enter a public OpenAPI JSON or YAML URL.');
+    return showFactory('Enter an OpenAPI JSON or YAML path from the repository root.');
   }
 
   let source;
   try {
-    source = normalizeSource(value);
+    const path = normalizePath(value);
+    source = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO +
+      '/' + BRANCH + '/' + encodePath(path);
   } catch (error) {
     return showFactory(error.message, value);
   }
